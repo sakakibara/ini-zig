@@ -47,6 +47,9 @@ jobs:
           Invoke-WebRequest -Uri $url -OutFile zig.zip
           Expand-Archive -LiteralPath zig.zip -DestinationPath $dst
           "$dst\zig-x86_64-windows-$env:ZIG_VERSION" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: format check
+        run: zig fmt --check build.zig src examples
+
       - name: test
         run: zig build test --summary all
       - name: build examples
