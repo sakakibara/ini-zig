@@ -725,7 +725,7 @@ fn runCase(a: std.mem.Allocator, dialect: Dialect, dialect_name: []const u8, rng
             if (spans.get(joined)) |old_span| {
                 const rendered = if (dialect.quoting == .git) blk: {
                     var aw: Io.Writer.Allocating = .init(a);
-                    try ini.escape.escapeGit(&aw.writer, value);
+                    try ini.escapeGit(&aw.writer, value);
                     break :blk aw.written();
                 } else value;
                 const start: usize = @intCast(old_span.start);
@@ -1408,7 +1408,7 @@ fn checkSectionValue(
     };
 
     var max_line_len: usize = 16 << 20;
-    var entries: []ini.value.Entry = undefined;
+    var entries: []ini.Entry = undefined;
     var desc: std.ArrayList(u8) = .empty;
 
     if (force_line_too_long) {
@@ -1419,7 +1419,7 @@ fn checkSectionValue(
         const big_key = try std.fmt.allocPrint(a, "sv{d}", .{ctr.*});
         const big_value = try a.alloc(u8, max_line_len + 64);
         @memset(big_value, 'x');
-        entries = try a.alloc(ini.value.Entry, 2);
+        entries = try a.alloc(ini.Entry, 2);
         entries[0] = .{ .key = good_key, .value = .{ .string = genTargetValue(rng) } };
         entries[1] = .{ .key = big_key, .value = .{ .string = big_value } };
         try desc.appendSlice(a, good_key);
@@ -1427,7 +1427,7 @@ fn checkSectionValue(
         try desc.appendSlice(a, big_key);
     } else {
         const n = rng.intRangeAtMost(usize, 1, 2);
-        entries = try a.alloc(ini.value.Entry, n);
+        entries = try a.alloc(ini.Entry, n);
         for (entries, 0..) |*e, i| {
             ctr.* += 1;
             const key = try std.fmt.allocPrint(a, "sv{d}", .{ctr.*});

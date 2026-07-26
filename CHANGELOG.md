@@ -4,6 +4,24 @@ All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** the module root no longer exports the internal file
+  namespaces (`dialect`, `value`, `tokenizer`, `escape`, `parser`,
+  `encoder`, `stream`). `document` remains the only namespace export;
+  everything else is a flat root symbol. Former namespace paths have no
+  aliases -- `ini.value.Entry` is now `ini.Entry`, `ini.parser.splitHeader`
+  is `ini.splitHeader`, and so on.
+
+### Added
+
+- Root exports promoted from the former namespaces: `Entry`, `LineCol`,
+  `LocateResult`, `SubsectionStyle`, `DuplicatePolicy`, `SectionPolicy`,
+  `ContinuationStyle`, `QuoteStyle`, `HeaderParts`, `HeaderSyntaxError`,
+  `splitHeader`, `findAssign`, and `toLowerAlloc`.
+
 ## [0.5.0] - 2026-07-22
 
 ### Added

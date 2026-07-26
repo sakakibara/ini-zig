@@ -318,6 +318,9 @@ matching `GetPrivateProfileString` behavior. An unbalanced or single quote is ke
 | `encode(w, value, options)` | Emit INI to a `*std.Io.Writer`. |
 | `encodeTyped(w, value, arena, options)` | Encode a typed value via comptime reflection. |
 | `getT(T, arena, value, path, options)` | Decode a dotted-path entry to `T`; null on miss or mismatch, error on OOM. |
+| `splitHeader(raw, dialect)` | Syntax-only split of a section-header line into name, subsection, and trailing content. |
+| `findAssign(line, assign_chars)` | Index of the first assignment char in a raw line; the byte where the parser splits key from value. |
+| `toLowerAlloc(arena, s)` | Lowercase copy in `arena` (zero-copy when already lowercase); the parser's case folding. |
 | `Document.parse(arena, src, options)` | Lossless parse for the document model. |
 | `Document.empty(arena, options)` | Bootstrap a document with no source bytes (a file that may not exist yet). |
 | `EventReader.fromReader(gpa, reader, options)` | Line-oriented event reader backed by a `std.Io.Reader`. |
@@ -328,9 +331,11 @@ matching `GetPrivateProfileString` behavior. An unbalanced or single quote is ke
 
 ### Types
 
-`Value`, `Section`, `Span`, `Spans`, `Dialect`, `ParseOptions`, `Error`, `ReaderError`,
-`Diagnostic`, `EmitOptions`, `EncodeError`, `TypedEncodeError`, `DecodeError`, `Document`,
-`DocumentError`, `EventReader`, `Event`, `StreamError`, `ValueStream`, `Tokenizer`, `Token`, `LineKind`.
+`Value`, `Entry`, `Section`, `Span`, `Spans`, `LineCol`, `LocateResult`, `Dialect`,
+`SubsectionStyle`, `DuplicatePolicy`, `SectionPolicy`, `ContinuationStyle`, `QuoteStyle`,
+`ParseOptions`, `Error`, `ReaderError`, `Diagnostic`, `HeaderParts`, `HeaderSyntaxError`,
+`EmitOptions`, `EncodeError`, `TypedEncodeError`, `DecodeError`, `Document`, `DocumentError`,
+`EventReader`, `Event`, `StreamError`, `ValueStream`, `Tokenizer`, `Token`, `LineKind`.
 
 ### Annotation-driven decode and encode
 

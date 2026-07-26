@@ -3,30 +3,44 @@
 
 const std = @import("std");
 
-pub const dialect = @import("dialect.zig");
+const dialect = @import("dialect.zig");
 pub const Dialect = dialect.Dialect;
+pub const SubsectionStyle = dialect.SubsectionStyle;
+pub const DuplicatePolicy = dialect.DuplicatePolicy;
+pub const SectionPolicy = dialect.SectionPolicy;
+pub const ContinuationStyle = dialect.ContinuationStyle;
+pub const QuoteStyle = dialect.QuoteStyle;
 
-pub const value = @import("value.zig");
+const value = @import("value.zig");
 pub const Value = value.Value;
+pub const Entry = value.Entry;
 pub const Section = value.Section;
 pub const Span = value.Span;
 pub const Spans = value.Spans;
+pub const LineCol = value.LineCol;
+pub const LocateResult = value.LocateResult;
 
-pub const tokenizer = @import("tokenizer.zig");
+const tokenizer = @import("tokenizer.zig");
 pub const Tokenizer = tokenizer.Tokenizer;
 pub const Token = tokenizer.Token;
 pub const LineKind = tokenizer.LineKind;
+pub const findAssign = tokenizer.findAssign;
 
-pub const escape = @import("escape.zig");
+const escape = @import("escape.zig");
 pub const unescapeGit = escape.unescapeGit;
+pub const escapeGit = escape.escapeGit;
 
-pub const parser = @import("parser.zig");
+const parser = @import("parser.zig");
 pub const ParseOptions = parser.ParseOptions;
 pub const Error = parser.Error;
 pub const Diagnostic = parser.Diagnostic;
 pub const ReaderError = parser.ReaderError;
+pub const HeaderParts = parser.HeaderParts;
+pub const HeaderSyntaxError = parser.HeaderSyntaxError;
+pub const splitHeader = parser.splitHeader;
+pub const toLowerAlloc = parser.toLowerAlloc;
 
-pub const encoder = @import("encoder.zig");
+const encoder = @import("encoder.zig");
 pub const EncodeError = encoder.EncodeError;
 pub const TypedEncodeError = encoder.TypedEncodeError;
 pub const EmitOptions = encoder.EmitOptions;
@@ -39,7 +53,7 @@ pub const document = @import("document.zig");
 pub const Document = document.Document;
 pub const DocumentError = document.DocumentError;
 
-pub const stream = @import("stream.zig");
+const stream = @import("stream.zig");
 pub const Event = stream.Event;
 pub const EventReader = stream.EventReader;
 pub const ValueStream = stream.ValueStream;
