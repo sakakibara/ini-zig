@@ -101,7 +101,10 @@ fn unescapeExpected(a: std.mem.Allocator, s: []const u8) ![]u8 {
                 '\\' => '\\',
                 'n' => '\n',
                 't' => '\t',
-                else => { try out.append(a, s[i]); continue; },
+                else => {
+                    try out.append(a, s[i]);
+                    continue;
+                },
             };
             try out.append(a, decoded);
             i += 1;

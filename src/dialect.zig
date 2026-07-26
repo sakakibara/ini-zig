@@ -93,7 +93,6 @@ pub const Dialect = struct {
     /// Accept git-style k/m/g integer multipliers in typed int coercion.
     int_suffixes: bool = false,
 
-
     /// Python configparser defaults: `=` or `:` separator, indent continuation, global keys.
     pub const generic: Dialect = .{
         .comment_chars = ";#",
@@ -175,7 +174,6 @@ pub const Dialect = struct {
         .allow_no_value = false,
     };
 };
-
 
 const testing = std.testing;
 

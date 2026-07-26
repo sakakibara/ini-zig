@@ -523,7 +523,6 @@ fn writeSubsectionLiteral(w: *std.Io.Writer, s: []const u8) EncodeError!void {
     }
 }
 
-
 const testing = std.testing;
 const parse = @import("parser.zig").parse;
 
@@ -924,12 +923,12 @@ test "property: any value encode accepts under any dialect round-trips through p
     defer arena.deinit();
     const a = arena.allocator();
     const values = [_][]const u8{
-        "",            "plain",        "with space",   "a # b",        "a ; b",
-        " lead",       "trail ",       "  both  ",     "\tlead",       "a\tb",
-        "a\nb",        "a\n\nb",        "\ntail",       "a\rb",         "a\r\nb",
-        "a\\",         "a\\\\",         "a\\\\\\",      "a\\b",         "[x]",
-        "a\"b",        "a\x07b",        "a\x00b",       "a\x1bb",       "=v",
-        "k=v",         "a\nb\rc",       " a\nb ",       "value\x08end",
+        "",      "plain",   "with space", "a # b",        "a ; b",
+        " lead", "trail ",  "  both  ",   "\tlead",       "a\tb",
+        "a\nb",  "a\n\nb",  "\ntail",     "a\rb",         "a\r\nb",
+        "a\\",   "a\\\\",   "a\\\\\\",    "a\\b",         "[x]",
+        "a\"b",  "a\x07b",  "a\x00b",     "a\x1bb",       "=v",
+        "k=v",   "a\nb\rc", " a\nb ",     "value\x08end",
     };
     inline for (.{ Dialect.strict, Dialect.windows, Dialect.systemd, Dialect.generic, Dialect.gitconfig }) |d| {
         for (values) |val| {
@@ -1157,10 +1156,10 @@ test "keys that would not round-trip are rejected, never silently corrupted" {
 
     // These must be explicitly REJECTED (not merely "either"): each corrupts.
     inline for (.{
-        .{ "a=b", Dialect.generic }, .{ "a=b", Dialect.strict },
-        .{ "a:b", Dialect.generic }, .{ "#x", Dialect.generic },
+        .{ "a=b", Dialect.generic },  .{ "a=b", Dialect.strict },
+        .{ "a:b", Dialect.generic },  .{ "#x", Dialect.generic },
         .{ ";x", Dialect.gitconfig }, .{ "[x", Dialect.generic },
-        .{ " x", Dialect.generic },  .{ "x ", Dialect.generic },
+        .{ " x", Dialect.generic },   .{ "x ", Dialect.generic },
     }) |case| {
         const v = try singleKeySection(a, case[0], "V");
         try expectEncodeError(a, v, case[1]);

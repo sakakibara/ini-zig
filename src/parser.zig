@@ -581,7 +581,10 @@ const Parser = struct {
                     try eb.value.values.append(self.arena, value);
                     try self.recordSpan(key, value, span);
                 },
-                .first_wins => { self.prev_builder = null; return; },
+                .first_wins => {
+                    self.prev_builder = null;
+                    return;
+                },
                 .err => return self.fail(error.DuplicateKey, span, "duplicate key in section"),
             }
             // The value slot for this entry changed (cleared or appended); the
