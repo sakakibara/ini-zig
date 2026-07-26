@@ -43,9 +43,9 @@ pub fn main(init: std.process.Init) !void {
     try printHeader(w);
 
     const benches = [_]Bench{
-        .{ .name = "small  (~495 B)",    .fixture = fixtures.small,  .inner_iters = 50_000 },
-        .{ .name = "medium (~40 KB)",    .fixture = fixtures.medium, .inner_iters = 500 },
-        .{ .name = "large  (~230 KB)",   .fixture = fixtures.large,  .inner_iters = 50 },
+        .{ .name = "small  (~495 B)", .fixture = fixtures.small, .inner_iters = 50_000 },
+        .{ .name = "medium (~40 KB)", .fixture = fixtures.medium, .inner_iters = 500 },
+        .{ .name = "large  (~230 KB)", .fixture = fixtures.large, .inner_iters = 50 },
     };
 
     for (benches) |b| {
