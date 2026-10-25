@@ -4232,7 +4232,7 @@ test "SECTION: setValueSegments merge is all-or-nothing when a later entry's lin
     defer arena.deinit();
     const a = arena.allocator();
     var doc = try Document.parse(a, src, .{ .dialect = Dialect.gitconfig, .max_line_len = 64 });
-    const big = "x" ** 200;
+    const big = &@as([200]u8, @splat('x'));
     var entries = [_]value_mod.Entry{
         .{ .key = "good", .value = .{ .string = "ok" } },
         .{ .key = "big", .value = .{ .string = big } },

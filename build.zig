@@ -28,7 +28,7 @@ pub fn build(b: *std.Build) void {
     // discovered at test time via std.fs; the corpus root is passed as an
     // absolute path baked at build time so the suite works from any cwd.
     const conformance_options = b.addOptions();
-    conformance_options.addOption([]const u8, "corpus_path", b.pathFromRoot("tests/corpus"));
+    conformance_options.addOption([]const u8, "corpus_path", fromRoot(b, "tests/corpus"));
 
     const conformance_module = b.createModule(.{
         .root_source_file = b.path("src/conformance.zig"),
@@ -97,7 +97,7 @@ pub fn build(b: *std.Build) void {
     differential_step.dependOn(&differential_exe.step);
 
     if (target.result.os.tag != .freestanding and target.result.os.tag != .other) {
-        // Random-input fuzzer. Sidesteps broken `zig test --fuzz` in 0.16.0.
+        // Random-input fuzzer, independent of `zig test --fuzz`.
         // `zig build fuzz -- --iters N` runs N iterations.
         const fuzz_exe = b.addExecutable(.{
             .name = "ini-fuzz",
@@ -110,7 +110,7 @@ pub fn build(b: *std.Build) void {
         });
         b.installArtifact(fuzz_exe);
         const run_fuzz = b.addRunArtifact(fuzz_exe);
-        if (b.args) |args| run_fuzz.addArgs(args);
+        run_fuzz.addPassthruArgs();
         const fuzz_step = b.step("fuzz", "Run the random-input fuzzer (pass -- --iters N etc.)");
         fuzz_step.dependOn(&run_fuzz.step);
 
@@ -166,4 +166,10 @@ pub fn build(b: *std.Build) void {
     });
     const docs_step = b.step("docs", "Generate reference documentation into zig-out/docs/");
     docs_step.dependOn(&install_docs.step);
+}
+
+/// Absolute path of `sub_path` under the directory holding build.zig.
+fn fromRoot(b: *std.Build, sub_path: []const u8) []const u8 {
+    const cwd = std.process.currentPathAlloc(b.graph.io, b.allocator) catch @panic("cannot read the current directory");
+    return b.pathResolve(&.{ cwd, b.root.root_dir.path orelse ".", b.root.sub_path, sub_path });
 }

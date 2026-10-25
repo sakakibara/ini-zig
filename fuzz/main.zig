@@ -414,7 +414,7 @@ const ChunkedReader = struct {
         if (self.pos >= self.src.len) return error.EndOfStream;
         const avail = self.src.len - self.pos;
         const want = @min(self.step, avail);
-        const give = @min(want, @intFromEnum(limit));
+        const give = @min(want, @backingInt(limit));
         const n = try w.write(self.src[self.pos..][0..give]);
         self.pos += n;
         return n;

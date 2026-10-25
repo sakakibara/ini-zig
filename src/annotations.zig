@@ -38,15 +38,15 @@ pub fn expectedKeys(comptime T: type) []const []const u8 {
     comptime {
         const s = @typeInfo(T).@"struct";
         var keys: []const []const u8 = &.{};
-        for (s.fields) |field| {
-            if (isSkipped(T, field.name)) {
-                keys = keys ++ &[_][]const u8{renamedKey(T, field.name)};
+        for (s.field_names, s.field_types) |name, Field| {
+            if (isSkipped(T, name)) {
+                keys = keys ++ &[_][]const u8{renamedKey(T, name)};
                 continue;
             }
-            if (isFlattened(T, field.name)) {
-                keys = keys ++ expectedKeys(field.type);
+            if (isFlattened(T, name)) {
+                keys = keys ++ expectedKeys(Field);
             } else {
-                keys = keys ++ &[_][]const u8{renamedKey(T, field.name)};
+                keys = keys ++ &[_][]const u8{renamedKey(T, name)};
             }
         }
         return keys;

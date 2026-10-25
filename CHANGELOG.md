@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** requires Zig 0.17.0 (`minimum_zig_version`). On Zig 0.16,
+  stay on 0.6.x:
+  `zig fetch --save git+https://github.com/sakakibara/ini-zig#v0.6.0`.
+
 ## [0.6.0] - 2026-07-26
 
 ### Changed
@@ -244,7 +252,7 @@ model, reader-backed streaming, and diagnostics.
   (`zig build bench`), generated reference docs (`zig build docs`), and
   runnable examples (`basic`, `typed`, `edit`, `spans`, `stream`, `dialects`).
 
-[Unreleased]: https://github.com/sakakibara/ini-zig/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/sakakibara/ini-zig/compare/v0.6.0...HEAD
 [0.2.0]: https://github.com/sakakibara/ini-zig/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/sakakibara/ini-zig/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/sakakibara/ini-zig/releases/tag/v0.1.0

@@ -122,18 +122,19 @@ fn appendStructEntries(
     arena: std.mem.Allocator,
     entries: *std.ArrayListUnmanaged(Entry),
 ) TypedEncodeError!void {
-    inline for (@typeInfo(T).@"struct".fields) |field| {
-        if (comptime ann.isSkipped(T, field.name)) continue;
-        const fv = @field(value, field.name);
-        const eff_key = comptime ann.renamedKey(T, field.name);
-        if (comptime ann.isFlattened(T, field.name)) {
-            try appendStructEntries(field.type, fv, arena, entries);
+    const s = @typeInfo(T).@"struct";
+    inline for (s.field_names, s.field_types) |name, Field| {
+        if (comptime ann.isSkipped(T, name)) continue;
+        const fv = @field(value, name);
+        const eff_key = comptime ann.renamedKey(T, name);
+        if (comptime ann.isFlattened(T, name)) {
+            try appendStructEntries(Field, fv, arena, entries);
             continue;
         }
-        if (comptime @typeInfo(field.type) == .optional) {
-            try appendOptionalField(field.type, fv, eff_key, arena, entries);
+        if (comptime @typeInfo(Field) == .optional) {
+            try appendOptionalField(Field, fv, eff_key, arena, entries);
         } else {
-            const ev = try scalarToValue(field.type, fv, arena);
+            const ev = try scalarToValue(Field, fv, arena);
             try entries.append(arena, .{ .key = eff_key, .value = ev });
         }
     }
@@ -153,7 +154,7 @@ fn scalarToValue(comptime T: type, value: T, arena: std.mem.Allocator) TypedEnco
         .@"enum" => .{ .string = @tagName(value) },
         .pointer => |p| blk: {
             if (p.size != .slice) @compileError("encodeTyped: only slice pointers supported");
-            if (p.child == u8 and p.is_const) break :blk Value{ .string = value };
+            if (p.child == u8 and p.attrs.@"const") break :blk Value{ .string = value };
             if (value.len == 0) break :blk Value{ .list = &.{} };
             if (value.len == 1) {
                 const s = try scalarToStr(p.child, value[0], arena);
@@ -191,7 +192,7 @@ fn scalarToStr(comptime T: type, value: T, arena: std.mem.Allocator) TypedEncode
             if (p.size != .slice) @compileError("encodeTyped: unsupported slice element type " ++ @typeName(T));
             // A string element is one scalar; any other slice is a nested list,
             // and a multi-value line carries scalars, not lists.
-            if (p.child == u8 and p.is_const) return value;
+            if (p.child == u8 and p.attrs.@"const") return value;
             return error.UnrepresentableValue;
         },
         .@"struct" => {

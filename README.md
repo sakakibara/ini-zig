@@ -35,7 +35,8 @@ const cfg = try ini.parseInto(Config, arena, src, .{});
 
 ## Install
 
-Requires Zig 0.16.0 or newer.
+Requires Zig 0.17. For Zig 0.16, use 0.6.0
+(`zig fetch --save git+https://github.com/sakakibara/ini-zig#v0.6.0`).
 
 ```sh
 zig fetch --save git+https://github.com/sakakibara/ini-zig

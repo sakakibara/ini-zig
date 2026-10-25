@@ -215,13 +215,13 @@ fn decodeFloat(comptime T: type, value: Value) DecodeError!T {
 
 fn decodePointer(
     comptime T: type,
-    comptime p: std.builtin.Type.Pointer,
+    comptime p: std.lang.Type.Pointer,
     arena: Allocator,
     value: Value,
     options: ParseOptions,
 ) DecodeError!T {
     if (p.size != .slice) @compileError("ini decode: only slice pointers supported, got " ++ @typeName(T));
-    if (p.child == u8 and p.is_const) {
+    if (p.child == u8 and p.attrs.@"const") {
         if (value != .string) return error.TypeMismatch;
         return value.string;
     }
@@ -248,7 +248,7 @@ fn decodePointer(
 /// any other count is `error.TypeMismatch`.
 fn decodeArray(
     comptime T: type,
-    comptime a: std.builtin.Type.Array,
+    comptime a: std.lang.Type.Array,
     arena: Allocator,
     value: Value,
     options: ParseOptions,
@@ -322,39 +322,40 @@ fn decodeStruct(
     }
 
     var out: T = undefined;
-    inline for (@typeInfo(T).@"struct".fields) |field| {
-        if (comptime isSkipped(T, field.name)) {
-            const dv = comptime field.defaultValue() orelse
-                @compileError("ini_skip field `" ++ field.name ++ "` on " ++ @typeName(T) ++ " has no default value");
-            @field(out, field.name) = dv;
+    const s = @typeInfo(T).@"struct";
+    inline for (s.field_names, s.field_types, s.field_attrs) |name, Field, attrs| {
+        if (comptime isSkipped(T, name)) {
+            const dv = comptime attrs.defaultValue(Field) orelse
+                @compileError("ini_skip field `" ++ name ++ "` on " ++ @typeName(T) ++ " has no default value");
+            @field(out, name) = dv;
             continue;
         }
-        if (comptime isFlattened(T, field.name)) {
+        if (comptime isFlattened(T, name)) {
             var flat_opts = options;
             flat_opts.ignore_unknown_fields = true;
-            @field(out, field.name) = try decodeInner(field.type, arena, value, flat_opts);
+            @field(out, name) = try decodeInner(Field, arena, value, flat_opts);
             continue;
         }
-        const eff_key = comptime renamedKey(T, field.name);
+        const eff_key = comptime renamedKey(T, name);
         if (sec.findValue(eff_key)) |fv| {
-            @field(out, field.name) = try decodeInner(field.type, arena, fv, options);
-        } else if (field.defaultValue()) |dv| {
-            @field(out, field.name) = dv;
-        } else if (@typeInfo(field.type) == .optional) {
-            @field(out, field.name) = null;
+            @field(out, name) = try decodeInner(Field, arena, fv, options);
+        } else if (attrs.defaultValue(Field)) |dv| {
+            @field(out, name) = dv;
+        } else if (@typeInfo(Field) == .optional) {
+            @field(out, name) = null;
         } else if (comptime blk: {
             // A key absent from the section is zero occurrences of a multi-value
             // list. Byte slices ([]const u8 / []u8) are string values, not lists,
             // so they are excluded and still return MissingField. A fixed-size
             // array shares the rule only at length 0 (the one length zero
             // occurrences can satisfy); a longer array stays MissingField.
-            const ti = @typeInfo(field.type);
+            const ti = @typeInfo(Field);
             if (ti == .array) break :blk ti.array.len == 0;
             if (ti != .pointer) break :blk false;
             if (ti.pointer.size != .slice) break :blk false;
             break :blk ti.pointer.child != u8;
         }) {
-            @field(out, field.name) = try decodeInner(field.type, arena, .{ .list = &.{} }, options);
+            @field(out, name) = try decodeInner(Field, arena, .{ .list = &.{} }, options);
         } else {
             return error.MissingField;
         }
