@@ -189,7 +189,7 @@ const LineFramer = struct {
     fn compact(self: *LineFramer, consumed: usize) void {
         if (consumed == 0) return;
         const keep = self.buf.items.len - consumed;
-        std.mem.copyForwards(u8, self.buf.items[0..keep], self.buf.items[consumed..]);
+        @memmove(self.buf.items[0..keep], self.buf.items[consumed..]);
         self.buf.shrinkRetainingCapacity(keep);
     }
 
@@ -461,7 +461,7 @@ pub const EventReader = struct {
         // section; the kv is emitted as the next event. Build it eagerly so a
         // charset/grammar error surfaces here, matching the buffered parser.
         if (d.quoting == .git and parts.rest.len > 0 and
-            std.mem.indexOfScalar(u8, d.comment_chars, parts.rest[0]) == null)
+            std.mem.findScalar(u8, d.comment_chars, parts.rest[0]) == null)
         {
             self.pending = (try self.buildKv(parts.rest, ll.conts, span)) orelse return header;
         }
@@ -672,14 +672,14 @@ fn flattenBuffered(a: std.mem.Allocator, out: *std.ArrayList([]const u8), val: V
         .section => |sec| {
             for (sec.entries) |entry| {
                 const seg = if (fold) try std.ascii.allocLowerString(a, entry.key) else entry.key;
-                const path = if (prefix.len == 0) seg else try std.fmt.allocPrint(a, "{s}.{s}", .{ prefix, seg });
+                const path = if (prefix.len == 0) seg else try a.print("{s}.{s}", .{ prefix, seg });
                 // Subsection names (depth 2 under git) are stored verbatim; the
                 // fold flag is dropped one level down by the section walk itself.
                 try flattenBuffered(a, out, entry.value, path, fold);
             }
         },
-        .string => |s| try out.append(a, try std.fmt.allocPrint(a, "{s} = {s}", .{ prefix, s })),
-        .list => |items| for (items) |s| try out.append(a, try std.fmt.allocPrint(a, "{s} = {s}", .{ prefix, s })),
+        .string => |s| try out.append(a, try a.print("{s} = {s}", .{ prefix, s })),
+        .list => |items| for (items) |s| try out.append(a, try a.print("{s} = {s}", .{ prefix, s })),
     }
 }
 
@@ -695,11 +695,11 @@ fn flattenStream(a: std.mem.Allocator, src: []const u8, d: Dialect) ![]const []c
         .end_of_input => break,
         .section_header => |h| {
             const name = if (d.case_insensitive_sections) try std.ascii.allocLowerString(a, h.name) else h.name;
-            cur = if (h.subsection) |sub| try std.fmt.allocPrint(a, "{s}.{s}", .{ name, sub }) else name;
+            cur = if (h.subsection) |sub| try a.print("{s}.{s}", .{ name, sub }) else name;
         },
         .key_value => |kv| {
             const key = if (d.case_insensitive_keys) try std.ascii.allocLowerString(a, kv.key) else kv.key;
-            try out.append(a, try std.fmt.allocPrint(a, "{s}.{s} = {s}", .{ cur, key, kv.value }));
+            try out.append(a, try a.print("{s}.{s} = {s}", .{ cur, key, kv.value }));
         },
         .comment => {},
     };

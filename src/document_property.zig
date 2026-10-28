@@ -85,7 +85,7 @@ fn containsName(list: []const []const u8, name: []const u8) bool {
 }
 
 fn containsDot(segs: []const []const u8) bool {
-    for (segs) |s| if (std.mem.indexOfScalar(u8, s, '.') != null) return true;
+    for (segs) |s| if (std.mem.findScalar(u8, s, '.') != null) return true;
     return false;
 }
 
@@ -119,7 +119,7 @@ fn candidateName(a: std.mem.Allocator, rng: std.Random, ctr: *usize) ![]const u8
         return adversarial_pool[rng.uintLessThan(usize, adversarial_pool.len)];
     }
     ctr.* += 1;
-    return std.fmt.allocPrint(a, "{s}{d}", .{ safe_pool[rng.uintLessThan(usize, safe_pool.len)], ctr.* });
+    return a.print("{s}{d}", .{ safe_pool[rng.uintLessThan(usize, safe_pool.len)], ctr.* });
 }
 
 /// A candidate name guaranteed not to collide with `used` (retried a few
@@ -136,7 +136,7 @@ fn uniqueName(a: std.mem.Allocator, rng: std.Random, ctr: *usize, used: []const 
         if (!containsName(used, cand)) return cand;
     }
     ctr.* += 1;
-    return std.fmt.allocPrint(a, "u{d}", .{ctr.*});
+    return a.print("u{d}", .{ctr.*});
 }
 
 fn safeValue(rng: std.Random) []const u8 {
@@ -230,7 +230,7 @@ fn setAndRecord(
     const fallback = try a.alloc([]const u8, segs.len);
     for (fallback) |*s| {
         ctr.* += 1;
-        s.* = try std.fmt.allocPrint(a, "f{d}", .{ctr.*});
+        s.* = try a.print("f{d}", .{ctr.*});
     }
     try builder.setSegments(fallback, value);
     try recordModel(a, model, fallback, value);
@@ -279,7 +279,7 @@ fn setAndRecordList(
     const fallback = try a.alloc([]const u8, segs.len);
     for (fallback) |*s| {
         ctr.* += 1;
-        s.* = try std.fmt.allocPrint(a, "f{d}", .{ctr.*});
+        s.* = try a.print("f{d}", .{ctr.*});
     }
     try builder.setValueSegments(fallback, .{ .list = items });
     try recordListModel(a, list_model, fallback, items);
@@ -383,7 +383,7 @@ fn extractComments(a: std.mem.Allocator, source: []const u8, dialect: Dialect) !
     while (lines.next()) |line| {
         const trimmed = std.mem.trim(u8, line, " \t\r");
         if (trimmed.len == 0) continue;
-        if (std.mem.indexOfScalar(u8, dialect.comment_chars, trimmed[0]) != null) {
+        if (std.mem.findScalar(u8, dialect.comment_chars, trimmed[0]) != null) {
             try out.append(a, trimmed);
         }
     }
@@ -441,7 +441,7 @@ fn genDoc(a: std.mem.Allocator, dialect: Dialect, rng: std.Random, ctr: *usize) 
         if (containsDot(e.segs[0..e.len])) continue;
         const dotted = try std.mem.join(a, ".", e.segs[0..e.len]);
         ctr.* += 1;
-        const text = try std.fmt.allocPrint(a, "note {d}", .{ctr.*});
+        const text = try a.print("note {d}", .{ctr.*});
         builder.addCommentBefore(dotted, text) catch continue;
     }
 
@@ -532,9 +532,9 @@ fn collidesWithListModel(list_model: []const ListModelEntry, p: []const []const 
 /// exhausting their retries.
 fn guaranteedFreshPath(a: std.mem.Allocator, ctr: *usize) ![]const []const u8 {
     ctr.* += 1;
-    const fresh_sec = try std.fmt.allocPrint(a, "gp{d}", .{ctr.*});
+    const fresh_sec = try a.print("gp{d}", .{ctr.*});
     ctr.* += 1;
-    const fresh_key = try std.fmt.allocPrint(a, "gp{d}", .{ctr.*});
+    const fresh_key = try a.print("gp{d}", .{ctr.*});
     return a.dupe([]const u8, &.{ fresh_sec, fresh_key });
 }
 
@@ -608,7 +608,7 @@ fn countOccurrences(lines: []const []const u8, target: []const u8) usize {
 }
 
 /// Every comment in `comments` survives in `out` as a WHOLE LINE, checked by
-/// multiset count rather than `std.mem.indexOf` substring search -- a
+/// multiset count rather than `std.mem.find` substring search -- a
 /// substring check would let `# note 1` be satisfied by the mere presence of
 /// `# note 10`, or by a coincidentally colliding key/value line.
 fn assertCommentsSurvive(
@@ -730,7 +730,7 @@ fn runCase(a: std.mem.Allocator, dialect: Dialect, dialect_name: []const u8, rng
                 } else value;
                 const start: usize = @intCast(old_span.start);
                 const end: usize = @intCast(old_span.end);
-                const expected = try std.fmt.allocPrint(a, "{s}{s}{s}", .{ gen.source[0..start], rendered, gen.source[end..] });
+                const expected = try a.print("{s}{s}{s}", .{ gen.source[0..start], rendered, gen.source[end..] });
                 if (!std.mem.eql(u8, expected, out1)) {
                     report(dialect_name, idx, seed, gen.source, path, value, out1, "not a minimal (byte-exact-except-value) diff");
                     return error.NotMinimalDiff;
@@ -1414,9 +1414,9 @@ fn checkSectionValue(
     if (force_line_too_long) {
         max_line_len = longestLineLen(gen.source) + 32;
         ctr.* += 1;
-        const good_key = try std.fmt.allocPrint(a, "sv{d}", .{ctr.*});
+        const good_key = try a.print("sv{d}", .{ctr.*});
         ctr.* += 1;
-        const big_key = try std.fmt.allocPrint(a, "sv{d}", .{ctr.*});
+        const big_key = try a.print("sv{d}", .{ctr.*});
         const big_value = try a.alloc(u8, max_line_len + 64);
         @memset(big_value, 'x');
         entries = try a.alloc(ini.Entry, 2);
@@ -1430,7 +1430,7 @@ fn checkSectionValue(
         entries = try a.alloc(ini.Entry, n);
         for (entries, 0..) |*e, i| {
             ctr.* += 1;
-            const key = try std.fmt.allocPrint(a, "sv{d}", .{ctr.*});
+            const key = try a.print("sv{d}", .{ctr.*});
             if (dialect.duplicate_keys == .accumulate and rng.boolean()) {
                 const items = try a.alloc([]const u8, rng.intRangeAtMost(usize, 2, 3));
                 for (items) |*v| v.* = genTargetValue(rng);

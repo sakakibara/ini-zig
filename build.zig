@@ -114,13 +114,13 @@ pub fn build(b: *std.Build) void {
         const fuzz_step = b.step("fuzz", "Run the random-input fuzzer (pass -- --iters N etc.)");
         fuzz_step.dependOn(&run_fuzz.step);
 
-        // Microbenchmarks. Always built ReleaseFast for representative timing.
+        // Microbenchmarks. Always built in the fast optimize mode for representative timing.
         const bench_exe = b.addExecutable(.{
             .name = "ini-bench",
             .root_module = b.createModule(.{
                 .root_source_file = b.path("bench/main.zig"),
                 .target = target,
-                .optimize = .ReleaseFast,
+                .optimize = .fast,
                 .imports = &.{.{ .name = "ini", .module = ini_module }},
             }),
         });

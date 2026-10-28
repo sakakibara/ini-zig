@@ -21,11 +21,8 @@ const Config = struct {
     app_name: []const u8 = "app",
 };
 
-pub fn main() !void {
-    var gpa: std.heap.DebugAllocator(.{}) = .init;
-    defer _ = gpa.deinit();
-
-    var arena: std.heap.ArenaAllocator = .init(gpa.allocator());
+pub fn main(init: std.process.Init) !void {
+    var arena: std.heap.ArenaAllocator = .init(init.gpa);
     defer arena.deinit();
 
     const src =

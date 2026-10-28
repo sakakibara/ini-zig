@@ -43,7 +43,7 @@ pub fn main(init: std.process.Init) !void {
         std.process.exit(2);
     };
 
-    var pairs: std.ArrayListUnmanaged(PathValue) = .empty;
+    var pairs: std.ArrayList(PathValue) = .empty;
     try flatten(a, &pairs, val, "");
     std.sort.insertion(PathValue, pairs.items, {}, pvLessThan);
 
@@ -74,14 +74,14 @@ fn pvLessThan(_: void, a: PathValue, b: PathValue) bool {
     return std.mem.lessThan(u8, a.path, b.path);
 }
 
-fn flatten(a: std.mem.Allocator, out: *std.ArrayListUnmanaged(PathValue), val: Value, prefix: []const u8) !void {
+fn flatten(a: std.mem.Allocator, out: *std.ArrayList(PathValue), val: Value, prefix: []const u8) !void {
     switch (val) {
         .section => |sec| {
             for (sec.entries) |entry| {
                 const path = if (prefix.len == 0)
                     try a.dupe(u8, entry.key)
                 else
-                    try std.fmt.allocPrint(a, "{s}.{s}", .{ prefix, entry.key });
+                    try a.print("{s}.{s}", .{ prefix, entry.key });
                 try flatten(a, out, entry.value, path);
             }
         },

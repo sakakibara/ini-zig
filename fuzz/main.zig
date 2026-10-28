@@ -476,13 +476,13 @@ fn flatBuf(
     out: *std.ArrayList([]const u8),
 ) std.mem.Allocator.Error!void {
     switch (v) {
-        .string => |s| try out.append(a, try std.fmt.allocPrint(a, "{s}={s}", .{ prefix, s })),
-        .list => |items| for (items) |s| try out.append(a, try std.fmt.allocPrint(a, "{s}={s}", .{ prefix, s })),
+        .string => |s| try out.append(a, try a.print("{s}={s}", .{ prefix, s })),
+        .list => |items| for (items) |s| try out.append(a, try a.print("{s}={s}", .{ prefix, s })),
         .section => |sec| for (sec.entries) |entry| {
             const is_sec = entry.value == .section;
             const fold = if (is_sec) (depth == 0 and d.case_insensitive_sections) else d.case_insensitive_keys;
             const seg = if (fold) try std.ascii.allocLowerString(a, entry.key) else try a.dupe(u8, entry.key);
-            const path = if (prefix.len == 0) seg else try std.fmt.allocPrint(a, "{s}.{s}", .{ prefix, seg });
+            const path = if (prefix.len == 0) seg else try a.print("{s}.{s}", .{ prefix, seg });
             try flatBuf(a, entry.value, d, path, depth + 1, out);
         },
     }
@@ -515,7 +515,7 @@ fn flatEvents(
                 else
                     try a.dupe(u8, h.name);
                 cur = if (h.subsection) |sub|
-                    try std.fmt.allocPrint(a, "{s}.{s}", .{ name, sub })
+                    try a.print("{s}.{s}", .{ name, sub })
                 else
                     name;
             },
@@ -525,9 +525,9 @@ fn flatEvents(
                 else
                     try a.dupe(u8, kv.key);
                 const line = if (cur.len > 0)
-                    try std.fmt.allocPrint(a, "{s}.{s}={s}", .{ cur, key, kv.value })
+                    try a.print("{s}.{s}={s}", .{ cur, key, kv.value })
                 else
-                    try std.fmt.allocPrint(a, "{s}={s}", .{ key, kv.value });
+                    try a.print("{s}={s}", .{ key, kv.value });
                 try out.append(a, line);
             },
             .comment => {},

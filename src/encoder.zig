@@ -105,7 +105,7 @@ fn appendOptionalField(
     value: T,
     key: []const u8,
     arena: std.mem.Allocator,
-    entries: *std.ArrayListUnmanaged(Entry),
+    entries: *std.ArrayList(Entry),
 ) TypedEncodeError!void {
     const Child = @typeInfo(T).optional.child;
     const inner = value orelse return; // null at any depth -> omit
@@ -120,7 +120,7 @@ fn appendStructEntries(
     comptime T: type,
     value: T,
     arena: std.mem.Allocator,
-    entries: *std.ArrayListUnmanaged(Entry),
+    entries: *std.ArrayList(Entry),
 ) TypedEncodeError!void {
     const s = @typeInfo(T).@"struct";
     inline for (s.field_names, s.field_types) |name, Field| {
@@ -149,8 +149,8 @@ fn boolText(value: bool) []const u8 {
 fn scalarToValue(comptime T: type, value: T, arena: std.mem.Allocator) TypedEncodeError!Value {
     return switch (@typeInfo(T)) {
         .bool => .{ .string = boolText(value) },
-        .int => .{ .string = try std.fmt.allocPrint(arena, "{d}", .{value}) },
-        .float => .{ .string = try std.fmt.allocPrint(arena, "{}", .{value}) },
+        .int => .{ .string = try arena.print("{d}", .{value}) },
+        .float => .{ .string = try arena.print("{}", .{value}) },
         .@"enum" => .{ .string = @tagName(value) },
         .pointer => |p| blk: {
             if (p.size != .slice) @compileError("encodeTyped: only slice pointers supported");
@@ -178,8 +178,8 @@ fn scalarToValue(comptime T: type, value: T, arena: std.mem.Allocator) TypedEnco
 fn scalarToStr(comptime T: type, value: T, arena: std.mem.Allocator) TypedEncodeError![]const u8 {
     switch (@typeInfo(T)) {
         .bool => return boolText(value),
-        .int => return std.fmt.allocPrint(arena, "{d}", .{value}),
-        .float => return std.fmt.allocPrint(arena, "{}", .{value}),
+        .int => return arena.print("{d}", .{value}),
+        .float => return arena.print("{}", .{value}),
         .@"enum" => return @tagName(value),
         .optional => |o| {
             // decode never yields a null multi-value element -- an empty raw
@@ -211,7 +211,7 @@ fn scalarToStr(comptime T: type, value: T, arena: std.mem.Allocator) TypedEncode
 
 fn structToSection(comptime T: type, value: T, arena: std.mem.Allocator) TypedEncodeError!Value {
     if (comptime @hasDecl(T, "toIni")) return T.toIni(value, arena);
-    var entries: std.ArrayListUnmanaged(Entry) = .empty;
+    var entries: std.ArrayList(Entry) = .empty;
     try appendStructEntries(T, value, arena, &entries);
     const sec = try arena.create(Section);
     sec.* = .{ .entries = try entries.toOwnedSlice(arena) };
@@ -386,7 +386,7 @@ fn emitBlankBefore(
 /// or carriage return splits the header or key line; `]` terminates a section
 /// header early before its closing delimiter.
 fn identifierUnrepresentable(s: []const u8) bool {
-    return std.mem.indexOfAny(u8, s, "\n\r]") != null;
+    return std.mem.findAny(u8, s, "\n\r]") != null;
 }
 
 /// True when `key` would not re-parse (same dialect) to the identical key.
@@ -407,8 +407,8 @@ fn keyUnrepresentable(dialect: Dialect, key: []const u8) bool {
     if (dialect.quoting == .git) return !parser.validGitKey(key);
     if (identifierUnrepresentable(key)) return true;
     if (key.len == 0) return true;
-    if (std.mem.indexOfAny(u8, key, dialect.assign_chars) != null) return true;
-    if (std.mem.indexOfScalar(u8, dialect.comment_chars, key[0]) != null) return true;
+    if (std.mem.findAny(u8, key, dialect.assign_chars) != null) return true;
+    if (std.mem.findScalar(u8, dialect.comment_chars, key[0]) != null) return true;
     if (key[0] == '[') return true;
     if (dialect.trim_whitespace) {
         const f = key[0];
@@ -431,9 +431,9 @@ fn emitKv(
     options: EmitOptions,
 ) EncodeError!void {
     if (keyUnrepresentable(options.dialect, key)) return error.UnrepresentableValue;
-    if (std.mem.indexOfScalar(u8, val, '\r') != null) return error.UnrepresentableValue;
+    if (std.mem.findScalar(u8, val, '\r') != null) return error.UnrepresentableValue;
 
-    const has_newline = std.mem.indexOfScalar(u8, val, '\n') != null;
+    const has_newline = std.mem.findScalar(u8, val, '\n') != null;
     if (has_newline) {
         if (options.dialect.line_continuation == .indent) {
             return emitIndentContinuation(w, key, val, options);
@@ -514,7 +514,7 @@ fn writeValue(w: *std.Io.Writer, s: []const u8, options: EmitOptions) EncodeErro
 /// "..."]` header line: it would split the header and re-parse as
 /// `MalformedSectionHeader`, so it is rejected rather than emitted.
 fn writeSubsectionLiteral(w: *std.Io.Writer, s: []const u8) EncodeError!void {
-    if (std.mem.indexOfAny(u8, s, "\n\r") != null) return error.UnrepresentableValue;
+    if (std.mem.findAny(u8, s, "\n\r") != null) return error.UnrepresentableValue;
     for (s) |c| {
         switch (c) {
             '\\' => try w.writeAll("\\\\"),
@@ -569,7 +569,7 @@ test "encode blank_line_between_sections inserts blank line" {
     var aw: std.Io.Writer.Allocating = .init(a);
     try encode(&aw.writer, v1, .{ .dialect = Dialect.strict, .blank_line_between_sections = true });
     const out = aw.written();
-    try testing.expect(std.mem.indexOf(u8, out, "\n\n") != null);
+    try testing.expect(std.mem.find(u8, out, "\n\n") != null);
 }
 
 test "encode blank_line_between_sections false omits blank lines" {
@@ -581,7 +581,7 @@ test "encode blank_line_between_sections false omits blank lines" {
     var aw: std.Io.Writer.Allocating = .init(a);
     try encode(&aw.writer, v1, .{ .dialect = Dialect.strict, .blank_line_between_sections = false });
     const out = aw.written();
-    try testing.expect(std.mem.indexOf(u8, out, "\n\n") == null);
+    try testing.expect(std.mem.find(u8, out, "\n\n") == null);
 }
 
 test "encode gitconfig: value with special chars escapes correctly" {
@@ -637,7 +637,7 @@ test "encodeTyped uses toIni hook when present" {
     var aw: std.Io.Writer.Allocating = .init(a);
     try encodeTyped(&aw.writer, root, a, .{ .dialect = Dialect.strict });
     const out = aw.written();
-    try testing.expect(std.mem.indexOf(u8, out, "tag = hello") != null);
+    try testing.expect(std.mem.find(u8, out, "tag = hello") != null);
 }
 
 test "encode generic indent continuation round-trips a multi-line value" {
@@ -1503,7 +1503,7 @@ test "multi-level optional fields: ??T and ???T compile, round-trip, and omit wh
         var aw: std.Io.Writer.Allocating = .init(a);
         try encodeTyped(&aw.writer, cfg, a, .{ .dialect = G, .indent = "\t" });
         const out = aw.written();
-        try testing.expect(std.mem.indexOf(u8, out, "flag") == null);
+        try testing.expect(std.mem.find(u8, out, "flag") == null);
         const back = try parseInto(Cfg, a, out, .{ .dialect = G });
         try testing.expect(back.s.flag == null);
     }
@@ -1514,7 +1514,7 @@ test "multi-level optional fields: ??T and ???T compile, round-trip, and omit wh
         var aw: std.Io.Writer.Allocating = .init(a);
         try encodeTyped(&aw.writer, cfg, a, .{ .dialect = G, .indent = "\t" });
         const out = aw.written();
-        try testing.expect(std.mem.indexOf(u8, out, "flag") == null);
+        try testing.expect(std.mem.find(u8, out, "flag") == null);
         const back = try parseInto(Cfg, a, out, .{ .dialect = G });
         try testing.expect(back.s.flag == null);
     }

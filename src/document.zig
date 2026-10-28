@@ -450,7 +450,7 @@ pub const Document = struct {
                 const first = occurrences[0];
                 var ops: std.ArrayList(SpliceOp) = .empty;
                 if (first.bare) {
-                    const graft = try std.fmt.allocPrint(self.arena, " {c} {s}", .{ self.assignChar(), raw });
+                    const graft = try self.arena.print(" {c} {s}", .{ self.assignChar(), raw });
                     try ops.append(self.arena, .{ .start = first.key_end, .end = first.key_end, .text = graft });
                 } else {
                     try ops.append(self.arena, .{ .start = first.value_start, .end = first.value_end, .text = raw });
@@ -459,7 +459,7 @@ pub const Document = struct {
                 return self.recordSpliceGroup(ops.items);
             }
             if (a.bare) {
-                const graft = try std.fmt.allocPrint(self.arena, " {c} {s}", .{ self.assignChar(), raw });
+                const graft = try self.arena.print(" {c} {s}", .{ self.assignChar(), raw });
                 return self.recordSplice(a.key_end, a.key_end, graft);
             }
             return self.recordSplice(a.value_start, a.value_end, raw);
@@ -519,7 +519,7 @@ pub const Document = struct {
         var idx: usize = 0;
         while (self.splices.items[idx].seq != entry.seq) idx += 1;
         const old_text = self.splices.items[idx].text;
-        const new_text = try std.fmt.allocPrint(self.arena, "{s}{s}{s}", .{
+        const new_text = try self.arena.print("{s}{s}{s}", .{
             old_text[0..entry.value.start], raw, old_text[entry.value.end..],
         });
         self.splices.items[idx].text = new_text;
@@ -625,7 +625,7 @@ pub const Document = struct {
         const first = occurrences[0];
         var ops: std.ArrayList(SpliceOp) = .empty;
         if (first.bare) {
-            const graft = try std.fmt.allocPrint(self.arena, " {c} {s}", .{ self.assignChar(), values[0] });
+            const graft = try self.arena.print(" {c} {s}", .{ self.assignChar(), values[0] });
             try ops.append(self.arena, .{ .start = first.key_end, .end = first.key_end, .text = graft });
         } else {
             try ops.append(self.arena, .{ .start = first.value_start, .end = first.value_end, .text = values[0] });
@@ -1069,7 +1069,7 @@ pub const Document = struct {
     pub fn addCommentBefore(self: *Document, path: []const u8, text: []const u8) DocumentError!void {
         if (hasNewline(text)) return error.InvalidComment;
         const a = try self.locate(path) orelse return error.PathNotFound;
-        const line = try std.fmt.allocPrint(self.arena, "{s}{c} {s}\n", .{ a.indent, self.commentChar(), text });
+        const line = try self.arena.print("{s}{c} {s}\n", .{ a.indent, self.commentChar(), text });
         try self.recordSplice(a.line_start, a.line_start, line);
     }
 
@@ -1085,10 +1085,10 @@ pub const Document = struct {
         if (hasNewline(text)) return error.InvalidComment;
         const a = try self.locate(path) orelse return error.PathNotFound;
         if (a.bare) {
-            const graft = try std.fmt.allocPrint(self.arena, " {c}  {c} {s}", .{ self.assignChar(), self.commentChar(), text });
+            const graft = try self.arena.print(" {c}  {c} {s}", .{ self.assignChar(), self.commentChar(), text });
             return self.recordSplice(a.key_end, a.key_end, graft);
         }
-        const repl = try std.fmt.allocPrint(self.arena, "  {c} {s}", .{ self.commentChar(), text });
+        const repl = try self.arena.print("  {c} {s}", .{ self.commentChar(), text });
         try self.recordSplice(a.value_end, a.content_end, repl);
     }
 
@@ -1180,7 +1180,7 @@ pub const Document = struct {
                     const sec = if (d.case_insensitive_sections) try parser_mod.toLowerAlloc(self.arena, parts.name) else parts.name;
                     if (parts.subsection) |raw_sub| {
                         const sub = try escape.unescapeSubsection(self.arena, raw_sub);
-                        current_path = try std.fmt.allocPrint(self.arena, "{s}.{s}", .{ sec, sub });
+                        current_path = try self.arena.print("{s}.{s}", .{ sec, sub });
                     } else {
                         current_path = sec;
                     }
@@ -1231,7 +1231,7 @@ pub const Document = struct {
     fn joinContainerPath(self: *const Document, container: []const []const u8) Allocator.Error![]const u8 {
         if (container.len == 0) return "";
         const sec = try self.foldedSection(container[0]);
-        if (container.len == 2) return try std.fmt.allocPrint(self.arena, "{s}.{s}", .{ sec, container[1] });
+        if (container.len == 2) return try self.arena.print("{s}.{s}", .{ sec, container[1] });
         return sec;
     }
 
@@ -1574,10 +1574,10 @@ pub const Document = struct {
         const nl = dominantEol(self.source);
         const header = if (container.len == 2) blk: {
             const sub = try escapeSubsectionName(self.arena, container[1]);
-            break :blk try std.fmt.allocPrint(self.arena, "[{s} \"{s}\"]{s}", .{ container[0], sub, nl });
-        } else try std.fmt.allocPrint(self.arena, "[{s}]{s}", .{ container[0], nl });
+            break :blk try self.arena.print("[{s} \"{s}\"]{s}", .{ container[0], sub, nl });
+        } else try self.arena.print("[{s}]{s}", .{ container[0], nl });
         const sep = newSectionSeparator(self.source);
-        return try std.fmt.allocPrint(self.arena, "{s}{s}", .{ sep, header });
+        return try self.arena.print("{s}{s}", .{ sep, header });
     }
 
     /// Byte offset just past the source line of the first header matching
@@ -1630,9 +1630,9 @@ pub const Document = struct {
         if (key.len == 0) return error.EmptyKey;
         if (hasNewline(key)) return error.UnrepresentableValue;
         const d = self.options.dialect;
-        if (std.mem.indexOfAny(u8, key, d.assign_chars) != null) return error.UnrepresentableValue;
+        if (std.mem.findAny(u8, key, d.assign_chars) != null) return error.UnrepresentableValue;
         if (d.trim_whitespace and edgeWhitespace(key)) return error.UnrepresentableValue;
-        if (std.mem.indexOfScalar(u8, d.comment_chars, key[0]) != null) return error.UnrepresentableValue;
+        if (std.mem.findScalar(u8, d.comment_chars, key[0]) != null) return error.UnrepresentableValue;
         if (key[0] == '[') return error.UnrepresentableValue;
         if (d.quoting == .git and !parser_mod.validGitKey(key)) return error.InvalidKey;
     }
@@ -1651,7 +1651,7 @@ pub const Document = struct {
         if (hasNewline(name)) return error.UnrepresentableValue;
         const d = self.options.dialect;
         if ((has_subsection or d.trim_section_names) and edgeWhitespace(name)) return error.UnrepresentableValue;
-        if (d.subsections == .quoted and std.mem.indexOfScalar(u8, name, '"') != null) return error.UnrepresentableValue;
+        if (d.subsections == .quoted and std.mem.findScalar(u8, name, '"') != null) return error.UnrepresentableValue;
         if (d.quoting == .git and !parser_mod.validGitSectionName(name)) return error.MalformedSectionHeader;
     }
 
@@ -1770,14 +1770,14 @@ pub const Document = struct {
 
     fn commentChar(self: *const Document) u8 {
         const cc = self.options.dialect.comment_chars;
-        if (std.mem.indexOfScalar(u8, cc, '#') != null) return '#';
+        if (std.mem.findScalar(u8, cc, '#') != null) return '#';
         if (cc.len > 0) return cc[0];
         return '#';
     }
 
     fn assignChar(self: *const Document) u8 {
         const ac = self.options.dialect.assign_chars;
-        if (std.mem.indexOfScalar(u8, ac, '=') != null) return '=';
+        if (std.mem.findScalar(u8, ac, '=') != null) return '=';
         if (ac.len > 0) return ac[0];
         return '=';
     }
@@ -1786,8 +1786,8 @@ pub const Document = struct {
 fn plainRepr(arena: Allocator, comptime T: type, value: T) DocumentError![]const u8 {
     return switch (@typeInfo(T)) {
         .bool => if (value) "true" else "false",
-        .int, .comptime_int => try std.fmt.allocPrint(arena, "{d}", .{value}),
-        .float, .comptime_float => try std.fmt.allocPrint(arena, "{}", .{value}),
+        .int, .comptime_int => try arena.print("{d}", .{value}),
+        .float, .comptime_float => try arena.print("{}", .{value}),
         .pointer => |p| blk: {
             if (p.size == .slice and p.child == u8) break :blk value;
             if (p.size == .one) {
@@ -1823,7 +1823,7 @@ fn valueTokenLen(raw: []const u8, dialect: Dialect) usize {
         if (!in_quotes and (c == ' ' or c == '\t')) continue;
         if (!in_quotes and dialect.inline_comments and i > 0 and
             (raw[i - 1] == ' ' or raw[i - 1] == '\t') and
-            std.mem.indexOfScalar(u8, dialect.comment_chars, c) != null)
+            std.mem.findScalar(u8, dialect.comment_chars, c) != null)
         {
             break;
         }
@@ -1859,7 +1859,7 @@ fn indentOf(src: []const u8, line_start: usize) []const u8 {
 }
 
 fn hasNewline(s: []const u8) bool {
-    return std.mem.indexOfAny(u8, s, "\n\r") != null;
+    return std.mem.findAny(u8, s, "\n\r") != null;
 }
 
 /// Element-wise byte equality of two rendered-item slices, for
@@ -1883,7 +1883,7 @@ fn edgeWhitespace(s: []const u8) bool {
 /// the git-recognized pair `unescapeSubsection` decodes back. Any other byte
 /// (already screened for a line break by the caller) passes through verbatim.
 fn escapeSubsectionName(arena: Allocator, name: []const u8) Allocator.Error![]const u8 {
-    if (std.mem.indexOfAny(u8, name, "\\\"") == null) return name;
+    if (std.mem.findAny(u8, name, "\\\"") == null) return name;
     var out: std.ArrayList(u8) = .empty;
     for (name) |c| {
         if (c == '\\' or c == '"') try out.append(arena, '\\');
@@ -1898,7 +1898,7 @@ fn escapeSubsectionName(arena: Allocator, name: []const u8) Allocator.Error![]co
 /// when it is preceded by a carriage return, `"\n"` otherwise -- also the
 /// default for a source with no newline at all.
 fn dominantEol(source: []const u8) []const u8 {
-    if (std.mem.lastIndexOfScalar(u8, source, '\n')) |i| {
+    if (std.mem.findScalarLast(u8, source, '\n')) |i| {
         if (i > 0 and source[i - 1] == '\r') return "\r\n";
     }
     return "\n";
@@ -2904,8 +2904,8 @@ test "CREATE: a key appended into the file's last section stays there when a new
     try testing.expectEqualStrings("v", v.getSegments(&.{ "s1", "k1" }).?.string);
     try testing.expectEqualStrings("x", v.getSegments(&.{ "s2", "k2" }).?.string);
     // `new` sits inside [s1], before the appended [s2] header.
-    const new_at = std.mem.indexOf(u8, out, "new = N").?;
-    const s2_at = std.mem.indexOf(u8, out, "[s2]").?;
+    const new_at = std.mem.find(u8, out, "new = N").?;
+    const s2_at = std.mem.find(u8, out, "[s2]").?;
     try testing.expect(new_at < s2_at);
 }
 
@@ -2927,8 +2927,8 @@ test "CREATE: a list key appended into the file's last section stays there after
     try testing.expectEqual(@as(usize, 2), got.list.len);
     try testing.expectEqualStrings("p", got.list[0]);
     try testing.expectEqualStrings("q", got.list[1]);
-    const new_at = std.mem.indexOf(u8, out, "new = p").?;
-    const s2_at = std.mem.indexOf(u8, out, "[s2]").?;
+    const new_at = std.mem.find(u8, out, "new = p").?;
+    const s2_at = std.mem.find(u8, out, "[s2]").?;
     try testing.expect(new_at < s2_at);
 }
 
@@ -3352,7 +3352,7 @@ test "CREATE: a brand-new section on an LF source still uses bare LF" {
     var aw: std.Io.Writer.Allocating = .init(a);
     try doc.emit(&aw.writer);
     try testing.expectEqualStrings("[a]\nx = 1\n\n[b]\ny = 2\n", aw.written());
-    try testing.expect(std.mem.indexOfScalar(u8, aw.written(), '\r') == null);
+    try testing.expect(std.mem.findScalar(u8, aw.written(), '\r') == null);
 }
 
 test "CREATE: a section name with edge whitespace round-trips under a non-trimming dialect (generic)" {

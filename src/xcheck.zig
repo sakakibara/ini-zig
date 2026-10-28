@@ -38,12 +38,12 @@ fn flattenBuf(a: std.mem.Allocator, out: *std.ArrayList([]const u8), val: Value,
                     break :blk d.case_insensitive_keys;
                 };
                 const seg = if (fold) try std.ascii.allocLowerString(a, entry.key) else try a.dupe(u8, entry.key);
-                const path = if (prefix.len == 0) seg else try std.fmt.allocPrint(a, "{s}.{s}", .{ prefix, seg });
+                const path = if (prefix.len == 0) seg else try a.print("{s}.{s}", .{ prefix, seg });
                 try flattenBuf(a, out, entry.value, path, d, depth + 1);
             }
         },
-        .string => |s| try out.append(a, try std.fmt.allocPrint(a, "{s} = {s}", .{ prefix, s })),
-        .list => |items| for (items) |s| try out.append(a, try std.fmt.allocPrint(a, "{s} = {s}", .{ prefix, s })),
+        .string => |s| try out.append(a, try a.print("{s} = {s}", .{ prefix, s })),
+        .list => |items| for (items) |s| try out.append(a, try a.print("{s} = {s}", .{ prefix, s })),
     }
 }
 
@@ -61,15 +61,15 @@ fn flattenEvents(a: std.mem.Allocator, src: []const u8, d: Dialect) ![]const []c
         .comment => {},
         .section_header => |h| {
             const name = if (d.case_insensitive_sections) try std.ascii.allocLowerString(a, h.name) else try a.dupe(u8, h.name);
-            cur = if (h.subsection) |sub| try std.fmt.allocPrint(a, "{s}.{s}", .{ name, sub }) else name;
+            cur = if (h.subsection) |sub| try a.print("{s}.{s}", .{ name, sub }) else name;
             have_section = true;
         },
         .key_value => |kv| {
             const key = if (d.case_insensitive_keys) try std.ascii.allocLowerString(a, kv.key) else try a.dupe(u8, kv.key);
             const line = if (have_section)
-                try std.fmt.allocPrint(a, "{s}.{s} = {s}", .{ cur, key, kv.value })
+                try a.print("{s}.{s} = {s}", .{ cur, key, kv.value })
             else
-                try std.fmt.allocPrint(a, "{s} = {s}", .{ key, kv.value });
+                try a.print("{s} = {s}", .{ key, kv.value });
             try out.append(a, line);
         },
     };
@@ -277,7 +277,7 @@ test "xcheck: every valid corpus file, buffered == streaming" {
     var total: usize = 0;
     for (dialects) |dn| {
         const d = dialectFor(dn);
-        const valid_path = try std.fmt.allocPrint(a, "{s}/{s}/valid", .{ corpus_root, dn });
+        const valid_path = try a.print("{s}/{s}/valid", .{ corpus_root, dn });
         var dir = try std.Io.Dir.openDirAbsolute(io, valid_path, .{ .iterate = true });
         defer dir.close(io);
         var it = dir.iterate();
@@ -286,7 +286,7 @@ test "xcheck: every valid corpus file, buffered == streaming" {
             if (std.mem.endsWith(u8, entry.name, ".expected")) continue;
             if (std.mem.endsWith(u8, entry.name, ".error")) continue;
             const src = try dir.readFileAlloc(io, entry.name, a, .limited(1 << 16));
-            const label = try std.fmt.allocPrint(a, "{s}/{s}", .{ dn, entry.name });
+            const label = try a.print("{s}/{s}", .{ dn, entry.name });
             try runAll(a, src, d, label);
             total += 1;
         }
@@ -367,7 +367,7 @@ test "xcheck: adversarial battery, buffered == streaming" {
 
     var n: usize = 0;
     for (cases) |c| {
-        const label = try std.fmt.allocPrint(a, "adv#{d}", .{n});
+        const label = try a.print("adv#{d}", .{n});
         try runAll(a, c.src, c.d, label);
         n += 1;
     }

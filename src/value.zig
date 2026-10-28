@@ -238,7 +238,7 @@ pub const PathIterator = struct {
 
     pub fn next(self: *PathIterator) ?[]const u8 {
         if (self.rest.len == 0) return null;
-        const dot = std.mem.indexOfScalar(u8, self.rest, '.') orelse {
+        const dot = std.mem.findScalar(u8, self.rest, '.') orelse {
             const seg = self.rest;
             self.rest = "";
             return seg;

@@ -69,7 +69,7 @@ pub fn coerceInt(comptime I: type, dialect: Dialect, raw: []const u8) DecodeErro
     // Leading '+' is rejected by git-config and configparser; match that behavior.
     if (raw[0] == '+') return error.TypeMismatch;
     // '_' digit separators are a Zig-only extension not accepted by any INI reference.
-    if (std.mem.indexOfScalar(u8, raw, '_') != null) return error.TypeMismatch;
+    if (std.mem.findScalar(u8, raw, '_') != null) return error.TypeMismatch;
     var num_part = raw;
     var multiplier: u64 = 1;
     if (dialect.int_suffixes and raw.len > 1) {
@@ -308,7 +308,7 @@ fn decodeStruct(
             if (options.errors) |errs| {
                 const known_keys = comptime expectedKeys(T);
                 const suggestion = lev.closest(known_keys, entry.key);
-                const msg = std.fmt.allocPrint(arena, "unknown field `{s}`", .{entry.key}) catch entry.key;
+                const msg = arena.print("unknown field `{s}`", .{entry.key}) catch entry.key;
                 // A Value tree has no source offsets, so the diagnostic gets a
                 // zero-width span; renderRich renders it locationless.
                 try errs.append(arena, Diagnostic{

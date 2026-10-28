@@ -48,7 +48,7 @@ pub const ClassifyState = struct {
 /// so all three split key from value at the same byte.
 pub fn findAssign(line: []const u8, assign_chars: []const u8) ?usize {
     for (line, 0..) |c, i| {
-        if (std.mem.indexOfScalar(u8, assign_chars, c) != null) return i;
+        if (std.mem.findScalar(u8, assign_chars, c) != null) return i;
     }
     return null;
 }
@@ -97,7 +97,7 @@ pub fn classifyLine(line: []const u8, d: Dialect, st: *ClassifyState) LineKind {
         .none => {},
     }
 
-    if (std.mem.indexOfScalar(u8, d.comment_chars, trimmed[0]) != null) {
+    if (std.mem.findScalar(u8, d.comment_chars, trimmed[0]) != null) {
         st.* = .{};
         return .comment;
     }
@@ -141,13 +141,13 @@ pub fn classifyLine(line: []const u8, d: Dialect, st: *ClassifyState) LineKind {
 /// assignment char, scanned with a fresh state. A bare inline key (no assign)
 /// or a comment after `]` carries no continuable value, so `st.git` stays null.
 fn seedHeaderInlineGit(trimmed: []const u8, d: Dialect, st: *ClassifyState) void {
-    const close = std.mem.lastIndexOfScalar(u8, trimmed, ']') orelse return;
+    const close = std.mem.findScalarLast(u8, trimmed, ']') orelse return;
     var after = trimmed[close + 1 ..];
     var k: usize = 0;
     while (k < after.len and (after[k] == ' ' or after[k] == '\t')) k += 1;
     after = after[k..];
     if (after.len == 0) return;
-    if (std.mem.indexOfScalar(u8, d.comment_chars, after[0]) != null) return;
+    if (std.mem.findScalar(u8, d.comment_chars, after[0]) != null) return;
     const vs = gitValueStart(after, d.assign_chars) orelse return;
     var gs: escape.State = .{};
     if (escape.framingScan(after[vs..], &gs) == .continues) st.git = gs;

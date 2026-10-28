@@ -238,7 +238,7 @@ fn endsWithOddBackslash(s: []const u8) bool {
 /// a carriage return is a physical-line terminator to the tokenizer and has no
 /// git escape, so it always splits or unbalances the re-parsed value.
 fn hasCarriageReturn(s: []const u8) bool {
-    return std.mem.indexOfScalar(u8, s, '\r') != null;
+    return std.mem.findScalar(u8, s, '\r') != null;
 }
 
 /// True when a raw git-value literal leaves a double-quote span open. A `\`
@@ -313,7 +313,7 @@ pub fn unrepresentableSingleLine(d: Dialect, s: []const u8) bool {
 pub fn unrepresentableSpliced(d: Dialect, s: []const u8) bool {
     if (hasCarriageReturn(s)) return true;
     if (d.quoting == .git) return false;
-    if (std.mem.indexOfScalar(u8, s, '\n') != null) return true;
+    if (std.mem.findScalar(u8, s, '\n') != null) return true;
     return nonGitLineUnrepresentable(d, s);
 }
 

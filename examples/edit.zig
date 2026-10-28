@@ -5,11 +5,8 @@
 const std = @import("std");
 const ini = @import("ini");
 
-pub fn main() !void {
-    var gpa: std.heap.DebugAllocator(.{}) = .init;
-    defer _ = gpa.deinit();
-
-    var arena: std.heap.ArenaAllocator = .init(gpa.allocator());
+pub fn main(init: std.process.Init) !void {
+    var arena: std.heap.ArenaAllocator = .init(init.gpa);
     defer arena.deinit();
 
     const src =
@@ -40,7 +37,7 @@ pub fn main() !void {
     try doc.setTrailingComment("server.host", "bind address");
 
     // Emit: comments and ordering are preserved; only touched lines change.
-    var aw: std.Io.Writer.Allocating = .init(gpa.allocator());
+    var aw: std.Io.Writer.Allocating = .init(init.gpa);
     defer aw.deinit();
     try doc.emit(&aw.writer);
 

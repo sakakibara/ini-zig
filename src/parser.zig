@@ -330,7 +330,7 @@ const Parser = struct {
     fn headerTrailing(self: *Parser, after: []const u8, span: Span) Error!void {
         if (after.len == 0) return;
         if (self.dialect.quoting != .git) return;
-        if (std.mem.indexOfScalar(u8, self.dialect.comment_chars, after[0]) != null) return;
+        if (std.mem.findScalar(u8, self.dialect.comment_chars, after[0]) != null) return;
         return self.parseKvContent(after, span);
     }
 
@@ -408,7 +408,7 @@ const Parser = struct {
             const parent = try self.openSection(self.root, sec, ci, 1, false, span);
             self.current = try self.openSection(parent, subname, false, 2, true, span);
             const sec_stored = if (ci) try toLowerAlloc(self.arena, sec) else sec;
-            self.current_path = try std.fmt.allocPrint(self.arena, "{s}.{s}", .{ sec_stored, subname });
+            self.current_path = try self.arena.print("{s}.{s}", .{ sec_stored, subname });
         } else {
             self.current = try self.openSection(self.root, sec, ci, 1, true, span);
             self.current_path = if (ci) try toLowerAlloc(self.arena, sec) else sec;
@@ -615,7 +615,7 @@ const Parser = struct {
         const path = if (self.current_path.len == 0)
             try self.arena.dupe(u8, key)
         else
-            try std.fmt.allocPrint(self.arena, "{s}.{s}", .{ self.current_path, key });
+            try self.arena.print("{s}.{s}", .{ self.current_path, key });
         // Synthetic values (e.g. a bare key's empty string) point outside `src`;
         // fall back to the line span rather than do out-of-range arithmetic.
         if (vp < base or vp > base + self.src.len or vp + value.len > base + self.src.len) {
@@ -718,7 +718,7 @@ pub fn splitHeader(raw: []const u8, d: Dialect) HeaderSyntaxError!HeaderParts {
     if (t.len < 2 or t[0] != '[') return error.MissingClosingBracket;
     // Find the last ']' so that a subsection name containing ']' (e.g.
     // [section "a]b"]) is handled correctly.
-    const close = std.mem.lastIndexOfScalar(u8, t, ']') orelse return error.MissingClosingBracket;
+    const close = std.mem.findScalarLast(u8, t, ']') orelse return error.MissingClosingBracket;
     // After ']': for git, a trailing key (or key=value) is an inline entry in
     // this section (`[s] k = v`); a comment char starts a comment. For other
     // dialects trailing content is ignored (configparser drops it). The region
@@ -730,7 +730,7 @@ pub fn splitHeader(raw: []const u8, d: Dialect) HeaderSyntaxError!HeaderParts {
     const inner = if (d.trim_section_names) trim(t[1..close]) else t[1..close];
     if (inner.len == 0) return error.EmptySectionName;
     if (d.subsections == .quoted) {
-        if (std.mem.indexOfScalar(u8, inner, '"')) |q| {
+        if (std.mem.findScalar(u8, inner, '"')) |q| {
             const sec = trim(inner[0..q]);
             // The closing quote must sit strictly after the opening one, so a
             // lone quote (`[x"]`, where q is the last byte) is malformed rather
@@ -767,7 +767,7 @@ pub fn headerSyntaxMessage(err: HeaderSyntaxError) []const u8 {
 pub fn stripInlineComment(value: []const u8, comment_chars: []const u8) []const u8 {
     var i: usize = 1;
     while (i < value.len) : (i += 1) {
-        if (std.mem.indexOfScalar(u8, comment_chars, value[i]) != null and
+        if (std.mem.findScalar(u8, comment_chars, value[i]) != null and
             (value[i - 1] == ' ' or value[i - 1] == '\t'))
         {
             return value[0..i];
@@ -1199,7 +1199,7 @@ test "renderRich renders a caret under the offending span" {
         .span = .{ .start = 4, .end = 12 },
     };
     try diag.renderRich(&aw.writer, src);
-    try testing.expect(std.mem.indexOfScalar(u8, aw.written(), '^') != null);
+    try testing.expect(std.mem.findScalar(u8, aw.written(), '^') != null);
 }
 
 test "levenshtein closest: naem matches name" {

@@ -53,14 +53,14 @@ fn pvLessThan(_: void, a: PathValue, b: PathValue) bool {
 }
 
 /// Recursively flatten `val` into `out`, building dotted paths under `prefix`.
-fn flatten(a: std.mem.Allocator, out: *std.ArrayListUnmanaged(PathValue), val: Value, prefix: []const u8) !void {
+fn flatten(a: std.mem.Allocator, out: *std.ArrayList(PathValue), val: Value, prefix: []const u8) !void {
     switch (val) {
         .section => |sec| {
             for (sec.entries) |entry| {
                 const path = if (prefix.len == 0)
                     try a.dupe(u8, entry.key)
                 else
-                    try std.fmt.allocPrint(a, "{s}.{s}", .{ prefix, entry.key });
+                    try a.print("{s}.{s}", .{ prefix, entry.key });
                 try flatten(a, out, entry.value, path);
             }
         },
@@ -85,7 +85,7 @@ fn writeLine(w: *std.Io.Writer, path: []const u8, value: []const u8) !void {
 
 /// Normalize a parsed `Value` tree to sorted `path = escaped_value\n` lines.
 fn normalize(a: std.mem.Allocator, w: *std.Io.Writer, val: Value) !void {
-    var pairs: std.ArrayListUnmanaged(PathValue) = .empty;
+    var pairs: std.ArrayList(PathValue) = .empty;
     try flatten(a, &pairs, val, "");
     std.sort.insertion(PathValue, pairs.items, {}, pvLessThan);
     for (pairs.items) |pv| try writeLine(w, pv.path, pv.value);
@@ -93,7 +93,7 @@ fn normalize(a: std.mem.Allocator, w: *std.Io.Writer, val: Value) !void {
 
 /// Unescape `\\` -> `\`, `\n` -> newline, `\t` -> tab in an expected-file value string.
 fn unescapeExpected(a: std.mem.Allocator, s: []const u8) ![]u8 {
-    var out: std.ArrayListUnmanaged(u8) = .empty;
+    var out: std.ArrayList(u8) = .empty;
     var i: usize = 0;
     while (i < s.len) : (i += 1) {
         if (s[i] == '\\' and i + 1 < s.len) {
@@ -147,9 +147,9 @@ fn runValid(io: Io, comptime subdir: []const u8, dialect: Dialect, expected_coun
         if (std.mem.endsWith(u8, entry.name, ".error")) continue;
 
         // Companion .expected file: same base name with .expected suffix.
-        const dot = std.mem.lastIndexOfScalar(u8, entry.name, '.') orelse entry.name.len;
+        const dot = std.mem.findScalarLast(u8, entry.name, '.') orelse entry.name.len;
         const base = entry.name[0..dot];
-        const expected_name = try std.fmt.allocPrint(testing.allocator, "{s}.expected", .{base});
+        const expected_name = try testing.allocator.print("{s}.expected", .{base});
         defer testing.allocator.free(expected_name);
 
         count += 1;
@@ -194,7 +194,7 @@ fn runValid(io: Io, comptime subdir: []const u8, dialect: Dialect, expected_coun
             if (trimmed.len == 0) continue;
             // Accept both "path = value" and "path =" (empty value).
             const path: []const u8, const raw_val: []const u8 = blk: {
-                if (std.mem.indexOf(u8, trimmed, " = ")) |eq| {
+                if (std.mem.find(u8, trimmed, " = ")) |eq| {
                     break :blk .{ trimmed[0..eq], trimmed[eq + 3 ..] };
                 } else if (std.mem.endsWith(u8, trimmed, " =")) {
                     break :blk .{ trimmed[0 .. trimmed.len - 2], "" };
@@ -235,9 +235,9 @@ fn runInvalid(io: Io, comptime subdir: []const u8, dialect: Dialect, expected_co
         if (std.mem.endsWith(u8, entry.name, ".expected")) continue;
         if (std.mem.endsWith(u8, entry.name, ".error")) continue;
 
-        const dot = std.mem.lastIndexOfScalar(u8, entry.name, '.') orelse entry.name.len;
+        const dot = std.mem.findScalarLast(u8, entry.name, '.') orelse entry.name.len;
         const base = entry.name[0..dot];
-        const error_name = try std.fmt.allocPrint(testing.allocator, "{s}.error", .{base});
+        const error_name = try testing.allocator.print("{s}.error", .{base});
         defer testing.allocator.free(error_name);
 
         count += 1;
