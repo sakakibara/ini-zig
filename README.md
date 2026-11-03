@@ -438,16 +438,16 @@ zig build bench
 The harness reports min/p50/p99/max latency and throughput across multiple samples with
 explicit warmup. See `bench/main.zig`.
 
-On an Apple M1 Max (aarch64-macos), Zig 0.16.0, ReleaseFast -- p50
-latency, median of ten runs, cross-run spread below 8% per cell:
+On an Apple M1 Max (aarch64-macos), Zig 0.17.0, fast optimize mode -- p50
+latency, median of twenty runs, cross-run spread below 6% per cell:
 
 | Benchmark | small (~495 B) | medium (~40 KB) | large (~230 KB) |
 | --- | --- | --- | --- |
-| parse | 3.09 us, 153 MB/s | 118 us, 324 MB/s | 1.84 ms, 120 MB/s |
-| encode | 1.08 us, 438 MB/s | 39.4 us, 974 MB/s | 519 us, 427 MB/s |
+| parse | 2.22 us, 212 MB/s | 91.4 us, 419 MB/s | 1.15 ms, 194 MB/s |
+| encode | 0.949 us, 497 MB/s | 34.9 us, 1099 MB/s | 414 us, 537 MB/s |
 
 Streaming 10,000 sections (~427 KB) through `EventReader` lands at
-13.0 ms, 32 MB/s. (Encode throughput is measured against the bytes
+2.62 ms, 159 MB/s. (Encode throughput is measured against the bytes
 produced.)
 
 ## Memory model
