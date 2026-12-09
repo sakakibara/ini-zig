@@ -1,18 +1,33 @@
 name: ci
 
-on:
-  push:
-    branches: [main, zig-0.16]
-  pull_request:
-    branches: [main, zig-0.16]
+on: pull_request
+
+permissions: {}
 
 env:
   ZIG_VERSION: "0.16.0"
 
 jobs:
+  # Proves the run tests the PR head's own tree: a PR behind its base fails here.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with: {fetch-depth: 2}
+      - shell: bash
+        env: {HEAD_SHA: "${{ github.event.pull_request.head.sha }}"}
+        run: |
+          h=$(git rev-parse --verify -q "$HEAD_SHA^{tree}") && [ "$(git rev-parse 'HEAD^{tree}')" = "$h" ] ||
+            { echo "the tested merge differs from the PR head: update the branch"; exit 1; }
+
   test:
     name: test (${{ matrix.os }})
+    needs: [gate]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions: {contents: read}
     strategy:
       fail-fast: false
       matrix:
@@ -22,7 +37,7 @@ jobs:
           - macos-latest       # aarch64-macos
           - windows-latest     # x86_64-windows
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: install zig (unix)
         if: runner.os != 'Windows'
         shell: bash
@@ -59,7 +74,10 @@ jobs:
   # and ISA axes not exercised by the native `test` runners.
   cross-compile:
     name: cross (${{ matrix.target }})
+    needs: [gate]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: {contents: read}
     strategy:
       fail-fast: false
       matrix:
@@ -73,7 +91,7 @@ jobs:
           - riscv64-linux-gnu     # 64-bit little-endian (RISC-V)
           - wasm32-wasi           # 32-bit wasm
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: install zig
         shell: bash
         run: |
@@ -85,9 +103,12 @@ jobs:
         run: zig build -Dtarget=${{ matrix.target }} -Doptimize=ReleaseSafe
 
   fuzz:
+    needs: [gate]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: {contents: read}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: install zig
         shell: bash
         run: |
@@ -99,9 +120,12 @@ jobs:
         run: zig build fuzz -- --iters 5000
 
   differential:
+    needs: [gate]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: {contents: read}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
       - name: install zig
         shell: bash
         run: |
@@ -115,3 +139,18 @@ jobs:
         run: zig build install
       - name: Run differential harness
         run: tools/run_differential.sh
+
+  ci-ok:
+    if: always()
+    needs: [gate, test, cross-compile, fuzz, differential]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {actions: read}
+    steps:
+      - shell: bash
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          set -o pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" --paginate --jq '.jobs[]' \
+            | jq -rs '[.[] | select(.name != "ci-ok")] | group_by(.name) | map(max_by(.run_attempt).conclusion) | unique[]' > c
+          [ "$(cat c)" = success ] || { echo "jobs ended:"; cat c; exit 1; }
