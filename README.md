@@ -40,7 +40,7 @@ dates are in the
 [Compatibility section on main](https://github.com/sakakibara/ini-zig#compatibility).
 
 ```sh
-zig fetch --save git+https://github.com/sakakibara/ini-zig
+zig fetch --save git+https://github.com/sakakibara/ini-zig#v0.6.0
 ```
 
 In `build.zig`:
